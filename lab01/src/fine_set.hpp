@@ -78,6 +78,7 @@ public:
             auto newNode {new FineSetNode(elem, foundNode)};
             beforeFoundNode->next = newNode;    
         }
+        
 
         foundNode->mutex.unlock();
         beforeFoundNode->mutex.unlock();
