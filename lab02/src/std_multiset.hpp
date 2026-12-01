@@ -1,6 +1,8 @@
 #pragma once
 
 #include "set.hpp"
+#include <iostream>
+#include <set>
 
 class StdMultiset: public Multiset {
    public:
