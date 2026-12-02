@@ -33,7 +33,7 @@ private:
         auto current {previous->next};
         current->mutex.lock();
 
-        while (current->value != element && current->value != INT_MAX) {
+        while (current->value < element) {
             previous->mutex.unlock();
             previous = current;
             current = current->next;
@@ -67,12 +67,13 @@ public:
         // A05: Add code to insert the element into the set.
         //      Make sure, to insert the event inside the locked region of
         //      the linearization point.
-        std::lock_guard guard1 (head->mutex);
-        std::lock_guard guard2 (head->next->mutex);
+        auto [beforeFoundNode, foundNode] {search(elem)};
+        std::lock_guard guard1(beforeFoundNode->mutex, std::adopt_lock);
+		std::lock_guard guard2(foundNode->mutex, std::adopt_lock);
+        
         this->monitor->add(MultisetEvent(MultisetOperator::MSetAdd, elem, result));
-        auto afterHead {head->next};
-        auto node {new FineMultisetNode(elem, afterHead)};
-        head->next = node;
+        auto newNode {new FineMultisetNode(elem, foundNode)};
+        beforeFoundNode->next = newNode;    
 
         return result;
     }
@@ -118,9 +119,17 @@ public:
         auto previous {head};
         auto current {previous->next};
         current->mutex.lock();
-
-        //auto event = this->monitor->reserve(MultisetEvent(MultisetOperator::MSetCount, elem, -1));
-
+    
+        // This is done to find the first 
+        while (current->value < elem) {
+            previous->mutex.unlock();
+            previous = current;
+            current = current->next;
+            current->mutex.lock();
+        }
+        
+        auto event = this->monitor->reserve(MultisetEvent(MultisetOperator::MSetCount, elem, -1));
+        
         while (current->next != nullptr) {
             previous->mutex.unlock();
             previous = current;
@@ -133,8 +142,7 @@ public:
             current->mutex.lock();
         }
         
-        //event->complete(result);
-        this->monitor->add(MultisetEvent(MultisetOperator::MSetCount, elem, result));
+        event->complete(result);
         
         previous->mutex.unlock();
         current->mutex.unlock();
