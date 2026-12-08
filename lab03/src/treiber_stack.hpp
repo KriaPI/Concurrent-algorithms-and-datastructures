@@ -27,7 +27,6 @@ public:
         : monitor(monitor)
     {
         // A01: Initiate the internal state
-        top = new TreiberStackNode(EMPTY_STACK_VALUE, nullptr);
     }
 
     ~TreiberStack() {
@@ -71,9 +70,10 @@ public:
             
             {
                 std::lock_guard lock(cas_lock);
+                // For an unsuccessful pop(), the linearization point is the point at which we've read the top.
                 temporary = top.load();
                 
-                if (temporary->value == EMPTY_STACK_VALUE) {
+                if (temporary == nullptr) {
                     result = EMPTY_STACK_VALUE;
                     this->monitor->add(StackEvent(StackOperator::StackPop, NO_ARGUMENT_VALUE, result));
                     return result;
@@ -81,6 +81,7 @@ public:
             }
 
             std::lock_guard lock(cas_lock);
+            // For an successful pop(), the linearization point is the point at which the CAS operation succeedes.
             if (top.compare_exchange_strong(temporary, temporary->next)) {
                 result = temporary->value;
                 this->monitor->add(StackEvent(StackOperator::StackPop, NO_ARGUMENT_VALUE, result));
@@ -95,13 +96,15 @@ public:
         // A01: Add code to get the size of the stack.
         //      Make sure, to insert the event at the linearization point.
         std::lock_guard lock(cas_lock);
+        // The linearization point is the point at which we've started counting.
         
         auto current {top.load()};
-        while (current->value != EMPTY_STACK_VALUE) {
+        while (current != nullptr) {
             current = current->next;
             ++result;
         }
 
+        // The linearization point is the point at which we've counted all elements.
         this->monitor->add(StackEvent(StackOperator::StackSize, NO_ARGUMENT_VALUE, result));
         return result;
     }
@@ -111,11 +114,11 @@ public:
 
         auto current {top.load()};
 
-        if (current->value != EMPTY_STACK_VALUE) {
+        if (current != nullptr) {
             std::cout << current->value;
         } 
 
-        while (current->value != EMPTY_STACK_VALUE) {
+        while (current != nullptr) {
             std::cout << ", " << current->value;
             current = current->next;
         }
