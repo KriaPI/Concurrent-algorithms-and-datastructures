@@ -96,7 +96,6 @@ public:
         // A01: Add code to get the size of the stack.
         //      Make sure, to insert the event at the linearization point.
         std::lock_guard lock(cas_lock);
-        // The linearization point is the point at which we've started counting.
         
         auto current {top.load()};
         while (current != nullptr) {
@@ -104,7 +103,6 @@ public:
             ++result;
         }
 
-        // The linearization point is the point at which we've counted all elements.
         this->monitor->add(StackEvent(StackOperator::StackSize, NO_ARGUMENT_VALUE, result));
         return result;
     }
