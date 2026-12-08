@@ -10,6 +10,7 @@ struct TreiberStackNode {
     // A01: You can add or remove fields as needed.
     int value;
     TreiberStackNode* next = nullptr;
+    int index;
 };
 
 class TreiberStack: public Stack {
@@ -27,6 +28,7 @@ public:
         : monitor(monitor)
     {
         // A01: Initiate the internal state
+        top = new TreiberStackNode(EMPTY_STACK_VALUE, nullptr, 0);
     }
 
     ~TreiberStack() {
@@ -48,10 +50,11 @@ public:
         //      You can use the `cas_lock` to ensure that the event is
         //      inserted at the linearization point.
 
-        auto newTop {new TreiberStackNode(value, nullptr)};
+        auto newTop {new TreiberStackNode(value, nullptr, -1)};
         while (true) {
             auto temporary {top.load()};
             newTop->next = temporary;
+            newTop->index = temporary->index + 1;
             
             std::lock_guard lock(cas_lock);
             if (top.compare_exchange_strong(temporary, newTop)) {
@@ -73,7 +76,7 @@ public:
                 // For an unsuccessful pop(), the linearization point is the point at which we've read the top.
                 temporary = top.load();
                 
-                if (temporary == nullptr) {
+                if (temporary->index == 0) {
                     result = EMPTY_STACK_VALUE;
                     this->monitor->add(StackEvent(StackOperator::StackPop, NO_ARGUMENT_VALUE, result));
                     return result;
@@ -96,13 +99,7 @@ public:
         // A01: Add code to get the size of the stack.
         //      Make sure, to insert the event at the linearization point.
         std::lock_guard lock(cas_lock);
-        
-        auto current {top.load()};
-        while (current != nullptr) {
-            current = current->next;
-            ++result;
-        }
-
+        result = top.load()->index;
         this->monitor->add(StackEvent(StackOperator::StackSize, NO_ARGUMENT_VALUE, result));
         return result;
     }
@@ -112,11 +109,11 @@ public:
 
         auto current {top.load()};
 
-        if (current != nullptr) {
+        if (current->index != 0) {
             std::cout << current->value;
         } 
 
-        while (current != nullptr) {
+        while (current->index != 0) {
             std::cout << ", " << current->value;
             current = current->next;
         }
