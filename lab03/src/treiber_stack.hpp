@@ -1,6 +1,8 @@
 #pragma once
 
 #include "adt.hpp"
+#include "std_stack.hpp"
+#include "monitoring.hpp"
 
 struct TreiberStackNode {
     // A01: You can add or remove fields as needed.
