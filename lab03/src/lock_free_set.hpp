@@ -116,7 +116,29 @@ private:
         // A02: Implement the `find()` method as shown in figure 9.24 in the book
         //      Here you can use `this->head` instead of having the pointer as a
         //      function parameter.
-        return LockFreeWindow(nullptr, nullptr);
+        LockFreeSetNode* previous = nullptr, *current = nullptr, *successor = nullptr;
+        bool snip {false};
+        bool marked {false};
+
+        retry:
+        previous = this->head;
+        current = previous->next.get_ptr();
+        
+        while (true) {
+            std::tie(successor, marked) = current->next.get();
+            
+            // If we encounter a marked node, we want to try to remove it.
+            while (marked) {
+                // If this fails, then some other thread has already removed the marked node and we 
+                // need to restart our traversal.
+                snip = previous->next.cas(current, successor, false, false);
+                if (!snip) goto retry;
+                
+                current = successor;
+                std::tie(successor, marked) = current->next.get();
+            }
+            if (current->value >= key) return LockFreeWindow(previous, current);
+        }
     }
 
 public:
