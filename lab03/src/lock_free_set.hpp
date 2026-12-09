@@ -154,8 +154,8 @@ public:
     }
     ~LockFreeSet() {
         // A02: Cleanup any memory that was allocated
-        auto previous = head;
-        auto current = head;
+        auto previous {head};
+        auto current {head};
         while (current != nullptr) {
             current = current->next.get_ptr();
             delete previous;
@@ -164,15 +164,41 @@ public:
     }
 
     bool add(int value) override {
-        bool result = false;
         // A02: Add code to insert the element into the set and update `result`.
-        return result;
+        while (true) {
+            auto [previous, current] {find(value)};
+            
+            if (current->value == value) {
+                return false;
+            } 
+
+            auto node {new LockFreeSetNode(value, current)};
+            if (previous->next.cas(current, node, false, false)) {
+                return true;
+            } else {
+                delete node;
+            }
+        }
     }
 
     bool rmv(int value) override {
-        bool result = false;
         // A02: Add code to remove the element from the set and update `result`.
-        return result;
+        bool snip {false};
+        
+        while (true) {
+            auto [previous, current] {find(value)};
+            
+            if (current->value != value) {
+                return false;
+            } 
+
+            auto successor {current->next.get_ptr()};
+            snip = current->next.cas(successor, successor, false, true);
+            if (!snip) continue;
+
+            previous->next.cas(current, successor, false, false);
+            return true;
+        }
     }
 
     bool ctn(int value) override {
