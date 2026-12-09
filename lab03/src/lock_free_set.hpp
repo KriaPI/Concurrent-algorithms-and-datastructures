@@ -2,6 +2,7 @@
 
 #include "monitoring.hpp"
 #include "adt.hpp"
+#include <climits>
 
 const uintptr_t FLAG_MASK = 0x00000001;
 const uintptr_t PTR_MASK = ~FLAG_MASK;
@@ -131,6 +132,13 @@ public:
     }
     ~LockFreeSet() {
         // A02: Cleanup any memory that was allocated
+        auto previous = head;
+        auto current = head;
+        while (current != nullptr) {
+            current = current->next.get_ptr();
+            delete previous;
+            previous = current;
+        }
     }
 
     bool add(int value) override {
@@ -154,6 +162,18 @@ public:
     void print_state() override {
         // A02: Optionally, add code to print the state. This is useful for debugging,
         // but not part of the assignment
-        std::cout << "LockFreeSet {...}";
+        std::cout << "LockFreeSet {";
+
+        auto current = head->next.get_ptr();
+        if (current->value != INT_MAX) {
+            std::cout << current->value;
+            current = current->next.get_ptr();
+        }
+
+        while (current->value != INT_MAX) {
+            std::cout << ", " << current->value;
+            current = current->next.get_ptr();
+        }
+        std::cout << "}";
     }
 };
