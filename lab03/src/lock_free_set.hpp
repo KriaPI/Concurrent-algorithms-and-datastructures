@@ -202,9 +202,15 @@ public:
     }
 
     bool ctn(int value) override {
-        bool result = false;
         // A02: Add code to check if the element is in the set and update `result`.
-        return result;
+        bool marked {false};
+        auto current {head};
+
+        while (current->value < value) {
+            std::tie(current, marked) = current->next.get();
+        }
+        
+        return current->value == value && !marked;
     }
 
     void print_state() override {
