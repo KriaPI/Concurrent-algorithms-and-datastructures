@@ -138,6 +138,8 @@ private:
                 std::tie(successor, marked) = current->next.get();
             }
             if (current->value >= key) return LockFreeWindow(previous, current);
+            previous = current;
+            current = successor;
         }
     }
 
