@@ -37,6 +37,10 @@ public:
         return this->ptr.compare_exchange_strong(test, set);
     }
 
+    void set(T* newPointer, bool newFlag = false) {
+        this->ptr.store(ATOMIC_PTR_AND_FLAG_MERGE(newPointer, newFlag));
+    }
+
     /// This tries to set the flag to `true`. It returns `true`,
     /// if the pointer matched and the value was update.
     bool try_set_mark(T* test_ptr) {
@@ -167,18 +171,18 @@ public:
 
     bool add(int value) override {
         // A02: Add code to insert the element into the set and update `result`.
+        auto node {new LockFreeSetNode(value, nullptr)};
         while (true) {
             auto [previous, current] {find(value)};
             
             if (current->value == value) {
+                delete node;
                 return false;
             } 
 
-            auto node {new LockFreeSetNode(value, current)};
+            node->next.set(current);
             if (previous->next.cas(current, node, false, false)) {
                 return true;
-            } else {
-                delete node;
             }
         }
     }
