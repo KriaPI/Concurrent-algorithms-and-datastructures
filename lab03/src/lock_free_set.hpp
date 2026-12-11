@@ -180,6 +180,7 @@ public:
                 return false;
             } 
 
+            // The set member function was implemented to avoid allocating a node every iteration of this loop.
             node->next.set(current);
             if (previous->next.cas(current, node, false, false)) {
                 return true;
